@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arquitecturas: Batalla de Conocimiento (Undertale)</title>
+    <style>
+        /* Fuentes y Reseteo */
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background-color: #000;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+            overflow: hidden; /* Evita barras de desplazamiento en el cuerpo */
+            padding: 10px; /* Pequeño padding general */
+            box-sizing: border-box;
+        }
+
+        /* Contenedor Principal del Juego (Mejora de Responsividad) */
+        #game-container {
+            width: 95%;
+            max-width: 600px;
+            /* CRUCIAL: Limitar la altura para que quepa en el viewport y sea scrollable si es necesario */
+            max-height: 95vh; 
+            overflow-y: auto; /* Permite desplazamiento interno si el contenido es demasiado alto */
+            padding: 20px;
+            border: 4px solid #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5); 
+            box-sizing: border-box;
+            background-color: #000;
+            position: relative;
+        }
+
+        /* HUD (HP del Jugador y Enemigo) */
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-size: 8px;
+            text-align: left;
+        }
+
+        #player-hud, #enemy-hud {
+            width: 48%;
+            border: 2px solid #fff;
+            padding: 5px;
+            box-sizing: border-box;
+        }
+
+        .hp-bar-container {
+            width: 100%;
+            height: 10px;
+            background-color: #444;
+            border: 1px solid #fff;
+            margin-top: 3px;
+            overflow: hidden;
+        }
+
+        .hp-bar {
+            height: 100%;
+            background-color: limegreen;
+            width: 100%; 
+            transition: width 0.3s ease-out;
+        }
+
+        #player-hud .hp-bar {
+            background-color: #f44336; /* Rojo para HP del jugador */
+        }
+        #enemy-hud .hp-bar {
+            background-color: #00FFFF; /* Cian para HP del enemigo */
+        }
+
+        /* Área del Enemigo */
+        #enemy-area {
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 80px; 
+        }
+
+        #enemy-sprite {
+            width: 60px; 
+            height: 60px;
+            background-color: purple; 
+            border: 2px solid #fff;
+            display: inline-block;
+            margin-bottom: 5px;
+            transition: transform 0.1s; 
+        }
+
+        #enemy-name {
+            font-size: 10px;
+            color: #FFD700; 
+        }
+
+
+        /* Caja de Batalla (Donde va el corazón y los ataques) */
+        #battle-box {
+            position: relative;
+            width: 100%;
+            height: 200px; 
+            border: 4px solid #fff;
+            background-color: #111;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        /* El Corazón del Jugador */
+        #player-heart {
+            width: 15px;
+            height: 15px;
+            background-color: red;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%); 
+            transition: background-color 0.1s; 
+            z-index: 10;
+        }
+
+        /* Estilo para los ataques del enemigo */
+        .enemy-attack {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            background-color: white; 
+            border: 1px solid #ddd;
+            z-index: 5;
+        }
+
+        /* Texto de la Pregunta/Mensajes de Batalla (En la parte inferior) */
+        #message-box {
+            min-height: 50px;
+            font-size: 10px;
+            text-align: center;
+            margin-top: 15px;
+            color: #fff;
+            padding: 0 5px;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        /* Contenedor de Opciones (Menú de Batalla) */
+        #options-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        /* Botones de Opción/Ataque */
+        .option-button {
+            background-color: transparent;
+            border: 2px solid #fff;
+            color: #fff;
+            padding: 8px;
+            font-size: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: background-color 0.1s, color 0.1s;
+            white-space: normal; 
+            line-height: 1.2;
+            min-height: 30px;
+        }
+
+        .option-button:hover:not(.disabled) {
+            background-color: #fff;
+            color: #000;
+        }
+
+        /* Estilos de Feedback */
+        .correct {
+            background-color: #4CAF50 !important; 
+            color: #000 !important;
+            pointer-events: none;
+            border-color: #4CAF50 !important;
+        }
+        .incorrect {
+            background-color: #F44336 !important; 
+            color: #000 !important;
+            pointer-events: none;
+            border-color: #F44336 !important;
+        }
+        .disabled {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        /* Estilo para el botón Siguiente/Reiniciar */
+        #action-button { 
+            background-color: #3f3f3f;
+            border: 2px solid #fff;
+            color: #fff;
+            padding: 10px;
+            font-size: 8px;
+            text-align: center;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+        }
+        #action-button:hover:not(:disabled) {
+            background-color: #fff;
+            color: #000;
+        }
+
+        /* Estilos de Resultados */
+        #results-area {
+            text-align: center;
+            padding: 30px 0;
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        #results-area h2 {
+            font-size: 12px;
+            margin-bottom: 15px;
+            color: #00FFFF; 
+        }
+        #results-area p {
+            font-size: 10px;
+            margin-bottom: 20px;
+        }
+        #results-area span {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Música de Fondo (Undertale Style) -->
+<audio id="background-music" loop autoplay>
+        <source src="https://www.dl.dropboxusercontent.com/s/7pr5z85m6p50116/8bit_loop.mp3?dl=0" type="audio/mpeg">
+        Tu navegador no soporta el elemento de audio.
+    </audio>
+
+    <!-- Contenedor Principal del Juego -->
+    <div id="game-container">
+        
+        <!-- HUD -->
+        <div id="hud">
+            <div id="player-hud">
+                <p>LV 1</p>
+                <p>HP <span id="player-current-hp">20</span>/<span id="player-max-hp">20</span></p>
+                <div class="hp-bar-container"><div id="player-hp-bar" class="hp-bar"></div></div>
+            </div>
+            <div id="enemy-hud" style="text-align: right;">
+                <p id="enemy-name">ANCIANO DEL SABER</p>
+                <p>HP <span id="enemy-current-hp">5</span>/<span id="enemy-max-hp">5</span></p>
+                <div class="hp-bar-container"><div id="enemy-hp-bar" class="hp-bar"></div></div>
+            </div>
+        </div>
+
+        <!-- Área del Enemigo -->
+        <div id="enemy-area">
+            <div id="enemy-sprite"></div>
+            <p id="enemy-dialogue" style="font-size: 10px; color: #FFF; min-height: 20px;">¡Prepárate!</p>
+        </div>
+
+        <!-- Caja de Batalla -->
+        <div id="battle-box">
+            <div id="player-heart"></div>
+        </div>
+
+        <!-- Mensajes/Pregunta -->
+        <div id="message-box"></div>
+
+        <!-- Opciones de Respuesta -->
+        <div id="options-container" style="display: none;">
+            <!-- Se inyectan los botones aquí -->
+        </div>
+
+        <!-- Botón de Acción -->
+        <button id="action-button" onclick="handleActionButton()" style="display: none;">
+            INICIAR BATALLA
+        </button>
+
+        <!-- Resultados -->
+        <div id="results-area">
+            <h2>FIN DE LA BATALLA</h2>
+            <p id="final-score"></p>
+            <button id="restart-button" onclick="resetGame()">
+                REINTENTAR
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN DEL JUEGO ---
+        const PLAYER_MAX_HP = 20;
+        const ENEMY_MAX_HP = 5; // Número de preguntas correctas para "derrotar" al enemigo
+        const DAMAGE_PER_HIT = 2; // Daño por cada ataque esquivado
+        const ATTACK_DURATION = 3500; // Duración de la fase de esquiva en ms (ligeramente más largo)
+        const ATTACK_INTERVAL = 400; // Cada cuánto aparece un ataque en ms
+        const ATTACK_SPEED_MS = 10; // Velocidad de los ataques (más bajo = más rápido)
+        const HEART_SPEED = 3; // Velocidad de movimiento del corazón en píxeles
+        const NUM_ATTACKS_PER_ROUND = 7; // Cuántos ataques se lanzan por ronda de esquiva
+
+        // --- DATOS DEL QUIZ (NUEVAS PREGUNTAS VARIADAS) ---
+        const quizData = [
+            {
+                question: "El concepto de 'programa almacenado' (tanto datos como instrucciones en la misma memoria) es la definición clave de la arquitectura...",
+                answers: [
+                    "Harvard",
+                    "Harvard Modificada",
+                    "Von Neumann",
+                    "RISC"
+                ],
+                correctAnswer: "Von Neumann"
+            },
+            {
+                question: "El principal beneficio de la arquitectura Harvard es la capacidad de realizar fetching y ejecución en paralelo, evitando el 'cuello de botella' de...",
+                answers: [
+                    "El bus de control",
+                    "El registro de instrucciones (IR)",
+                    "El bus único de datos e instrucciones",
+                    "La unidad aritmética lógica (ALU)"
+                ],
+                correctAnswer: "El bus único de datos e instrucciones"
+            },
+            {
+                question: "¿Qué característica describe mejor el conjunto de instrucciones CISC (ej. x86)?",
+                answers: [
+                    "Una instrucción por ciclo de reloj.",
+                    "Instrucciones de longitud y formato fijos.",
+                    "Instrucciones complejas con múltiples modos de direccionamiento.",
+                    "Gran número de registros de propósito general."
+                ],
+                correctAnswer: "Instrucciones complejas con múltiples modos de direccionamiento."
+            },
+            {
+                question: "En sistemas modernos como los DSP o chips de IA, la arquitectura Harvard Modificada utiliza qué componente para resolver el problema del bus único, manteniendo la separación conceptual?",
+                answers: [
+                    "Un reloj de sistema más rápido.",
+                    "Una caché L1 separada para instrucciones y otra para datos.",
+                    "Memoria solo de lectura (ROM).",
+                    "Unidad de coma flotante (FPU) dedicada."
+                ],
+                correctAnswer: "Una caché L1 separada para instrucciones y otra para datos."
+            },
+            {
+                question: "La filosofía de diseño RISC (ej. ARM) prioriza qué aspecto para lograr eficiencia?",
+                answers: [
+                    "Compatibilidad con software heredado.",
+                    "Mayor tamaño del código binario.",
+                    "Instrucciones simples, ejecutadas en un solo ciclo de reloj.",
+                    "Instrucciones de longitud variable."
+                ],
+                correctAnswer: "Instrucciones simples, ejecutadas en un solo ciclo de reloj."
+            }
+        ];
+
+        // --- VARIABLES DE ESTADO DEL JUEGO ---
+        let playerHP = PLAYER_MAX_HP;
+        let enemyHP = ENEMY_MAX_HP;
+        let currentQuestionIndex = 0;
+        let questionAnsweredCorrectly = false; 
+        let gamePhase = 'idle'; // 'idle', 'attack', 'question', 'gameOver'
+        let attackIntervalId;
+        let attackSpawnIntervalId;
+        let keysPressed = {}; 
+        let heartX = 0; 
+        let heartY = 0;
+        let heartMovementIntervalId;
+        let damageFlashTimeout;
+        let currentAttacks = []; 
+
+        // --- ELEMENTOS DEL DOM ---
+        const backgroundMusic = document.getElementById('background-music');
+        const playerHeart = document.getElementById('player-heart');
+        const battleBox = document.getElementById('battle-box');
+        const messageBox = document.getElementById('message-box');
+        const optionsContainer = document.getElementById('options-container');
+        const actionButton = document.getElementById('action-button');
+        const resultsArea = document.getElementById('results-area');
+        const finalScore = document.getElementById('final-score');
+        const enemySprite = document.getElementById('enemy-sprite');
+        const enemyDialogue = document.getElementById('enemy-dialogue');
+
+        // HUD Elements
+        const playerCurrentHpSpan = document.getElementById('player-current-hp');
+        const playerMaxHpSpan = document.getElementById('player-max-hp');
+        const playerHpBar = document.getElementById('player-hp-bar');
+        const enemyCurrentHpSpan = document.getElementById('enemy-current-hp');
+        const enemyMaxHpSpan = document.getElementById('enemy-max-hp');
+        const enemyHpBar = document.getElementById('enemy-hp-bar');
+
+        // --- FUNCIONES DE UTILIDAD ---
+        function updateHUD() {
+            playerCurrentHpSpan.textContent = playerHP;
+            playerMaxHpSpan.textContent = PLAYER_MAX_HP;
+            playerHpBar.style.width = `${(playerHP / PLAYER_MAX_HP) * 100}%`;
+
+            enemyCurrentHpSpan.textContent = enemyHP;
+            enemyMaxHpSpan.textContent = ENEMY_MAX_HP;
+            enemyHpBar.style.width = `${(enemyHP / ENEMY_MAX_HP) * 100}%`;
+        }
+
+        function showMessage(msg, color = '#FFF') {
+            messageBox.style.color = color;
+            messageBox.textContent = msg;
+        }
+
+        function hideAllGameElements() {
+            messageBox.style.display = 'none';
+            optionsContainer.style.display = 'none';
+            actionButton.style.display = 'none';
+            enemyDialogue.style.display = 'none';
+        }
+
+        function showGameUI() {
+            messageBox.style.display = 'block';
+            optionsContainer.style.display = 'grid'; 
+            actionButton.style.display = 'block';
+            enemyDialogue.style.display = 'block';
+        }
+
+        function enableHeartMovement(enable) {
+            if (enable) {
+                document.addEventListener('keydown', handleKeyDown);
+                document.addEventListener('keyup', handleKeyUp);
+                if (!heartMovementIntervalId) {
+                    heartMovementIntervalId = setInterval(moveHeart, 1000 / 60); // 60 FPS
+                }
+            } else {
+                document.removeEventListener('keydown', handleKeyDown);
+                document.removeEventListener('keyup', handleKeyUp);
+                clearInterval(heartMovementIntervalId);
+                heartMovementIntervalId = null;
+                keysPressed = {}; 
+            }
+        }
+
+        // --- INICIO / REINICIO DEL JUEGO ---
+        function resetGame() {
+            playerHP = PLAYER_MAX_HP;
+            enemyHP = ENEMY_MAX_HP;
+            currentQuestionIndex = 0;
+            questionAnsweredCorrectly = false;
+            gamePhase = 'idle';
+
+            // Limpiar intervalos y timeouts previos
+            clearInterval(attackIntervalId);
+            clearInterval(attackSpawnIntervalId);
+            clearInterval(heartMovementIntervalId);
+            clearTimeout(damageFlashTimeout);
+            currentAttacks.forEach(attack => attack.remove());
+            currentAttacks = [];
+
+            // Resetear UI
+            showGameUI();
+            resultsArea.style.display = 'none';
+            optionsContainer.style.display = 'none'; 
+            playerHeart.style.display = 'block'; 
+            enemySprite.style.display = 'inline-block';
+            enemyDialogue.style.display = 'block';
+
+            // Resetear posición del corazón
+            const boxWidth = battleBox.offsetWidth;
+            const boxHeight = battleBox.offsetHeight;
+            heartX = boxWidth / 2;
+            heartY = boxHeight / 2;
+            playerHeart.style.left = `${heartX}px`;
+            playerHeart.style.top = `${heartY}px`;
+            playerHeart.style.transform = 'translate(-50%, -50%)'; 
+            playerHeart.style.backgroundColor = 'red'; 
+
+            updateHUD();
+            showMessage('¡El Anciando del Saber te desafía! Prepárate para esquivar y atacar.', '#ADD8E6'); // Azul claro
+            actionButton.textContent = 'INICIAR BATALLA';
+            actionButton.onclick = startBattleRound; 
+            actionButton.style.display = 'block';
+            enableHeartMovement(false); 
+        }
+
+        // --- FASE DE ATAQUE DEL ENEMIGO (ESQUIVA) ---
+        function startAttackPhase() {
+            gamePhase = 'attack';
+            showMessage('¡Esquiva los ataques del Anciando! (Usa flechas o WASD)', 'orange');
+            actionButton.style.display = 'none';
+            optionsContainer.style.display = 'none'; 
+            enemyDialogue.textContent = '¡Habilidades de memoria!';
+            
+            enableHeartMovement(true);
+            
+            let attacksSpawned = 0;
+            attackSpawnIntervalId = setInterval(() => {
+                if (attacksSpawned < NUM_ATTACKS_PER_ROUND) {
+                    spawnAttack();
+                    attacksSpawned++;
+                } else {
+                    clearInterval(attackSpawnIntervalId);
+                }
+            }, ATTACK_INTERVAL);
+
+            attackIntervalId = setTimeout(endAttackPhase, ATTACK_DURATION); 
+        }
+
+        function spawnAttack() {
+            const attack = document.createElement('div');
+            attack.className = 'enemy-attack';
+
+            // Posición inicial aleatoria en los bordes
+            const side = Math.floor(Math.random() * 4); // 0: top, 1: right, 2: bottom, 3: left
+            let startX, startY;
+            let targetX, targetY;
+
+            const boxWidth = battleBox.offsetWidth;
+            const boxHeight = battleBox.offsetHeight;
+
+            switch (side) {
+                case 0: // Top
+                    startX = Math.random() * boxWidth;
+                    startY = -15; 
+                    targetX = Math.random() * boxWidth;
+                    targetY = boxHeight + 15; 
+                    break;
+                case 1: // Right
+                    startX = boxWidth + 15;
+                    startY = Math.random() * boxHeight;
+                    targetX = -15; 
+                    targetY = Math.random() * boxHeight;
+                    break;
+                case 2: // Bottom
+                    startX = Math.random() * boxWidth;
+                    startY = boxHeight + 15;
+                    targetX = Math.random() * boxWidth;
+                    targetY = -15;
+                    break;
+                case 3: // Left
+                    startX = -15;
+                    startY = Math.random() * boxHeight;
+                    targetX = boxWidth + 15;
+                    targetY = Math.random() * boxHeight;
+                    break;
+            }
+
+            attack.style.left = `${startX}px`;
+            attack.style.top = `${startY}px`;
+
+            battleBox.appendChild(attack);
+            currentAttacks.push(attack);
+
+            // Animación de movimiento del ataque
+            const animateAttack = () => {
+                let currentLeft = parseFloat(attack.style.left);
+                let currentTop = parseFloat(attack.style.top);
+
+                const dx = targetX - currentLeft;
+                const dy = targetY - currentTop;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < 5) { // Cerca del objetivo, eliminar
+                    attack.remove();
+                    currentAttacks = currentAttacks.filter(a => a !== attack);
+                    return;
+                }
+
+                const ratio = ATTACK_SPEED_MS / distance;
+                attack.style.left = `${currentLeft + dx * ratio}px`;
+                attack.style.top = `${currentTop + dy * ratio}px`;
+
+                // Comprobar colisión
+                checkCollision(attack);
+
+                if (gamePhase === 'attack') { 
+                    requestAnimationFrame(animateAttack);
+                } else {
+                    attack.remove(); 
+                    currentAttacks = currentAttacks.filter(a => a !== attack);
+                }
+            };
+            requestAnimationFrame(animateAttack);
+        }
+
+
+        function checkCollision(attack) {
+            // Obtener la posición actual del corazón (que se mueve con JS)
+            const heartSize = 15;
+            const heartLeft = heartX - heartSize / 2;
+            const heartTop = heartY - heartSize / 2;
+            const heartRight = heartLeft + heartSize;
+            const heartBottom = heartTop + heartSize;
+
+            // Obtener la posición del ataque
+            const attackSize = 15;
+            const attackLeft = parseFloat(attack.style.left);
+            const attackTop = parseFloat(attack.style.top);
+            const attackRight = attackLeft + attackSize;
+            const attackBottom = attackTop + attackSize;
+
+
+            if (heartRight > attackLeft && heartLeft < attackRight &&
+                heartBottom > attackTop && heartTop < attackBottom)
+            {
+                takeDamage(DAMAGE_PER_HIT);
+                attack.remove(); // Eliminar ataque al golpear
+                currentAttacks = currentAttacks.filter(a => a !== attack);
+            }
+        }
+
+        function takeDamage(amount) {
+            if (gamePhase !== 'attack') return; 
+            playerHP -= amount;
+            if (playerHP < 0) playerHP = 0;
+            updateHUD();
+            
+            // Animación de flash de daño
+            playerHeart.style.backgroundColor = 'white';
+            clearTimeout(damageFlashTimeout); 
+            damageFlashTimeout = setTimeout(() => {
+                playerHeart.style.backgroundColor = 'red';
+            }, 100);
+
+            if (playerHP <= 0) {
+                gameOver(false); 
+            }
+        }
+
+        function endAttackPhase() {
+            clearInterval(attackSpawnIntervalId);
+            clearTimeout(attackIntervalId);
+            enableHeartMovement(false);
+            
+            // Eliminar todos los ataques restantes
+            currentAttacks.forEach(attack => attack.remove());
+            currentAttacks = [];
+
+            if (playerHP <= 0) {
+                gameOver(false);
+            } else {
+                startQuestionPhase();
+            }
+        }
+
+        // --- MOVIMIENTO DEL CORAZÓN ---
+        function handleKeyDown(event) {
+            keysPressed[event.key] = true;
+        }
+
+        function handleKeyUp(event) {
+            keysPressed[event.key] = false;
+        }
+
+        function moveHeart() {
+            const boxWidth = battleBox.offsetWidth;
+            const boxHeight = battleBox.offsetHeight;
+            const heartSize = 15; 
+
+            let dx = 0;
+            let dy = 0;
+
+            if (keysPressed['ArrowUp'] || keysPressed['w']) dy -= HEART_SPEED;
+            if (keysPressed['ArrowDown'] || keysPressed['s']) dy += HEART_SPEED;
+            if (keysPressed['ArrowLeft'] || keysPressed['a']) dx -= HEART_SPEED;
+            if (keysPressed['ArrowRight'] || keysPressed['d']) dx += HEART_SPEED;
+
+            let newHeartX = heartX + dx;
+            let newHeartY = heartY + dy;
+
+            // Limitar movimiento dentro de battleBox (considerando el tamaño del corazón)
+            newHeartX = Math.max(heartSize / 2, Math.min(newHeartX, boxWidth - heartSize / 2));
+            newHeartY = Math.max(heartSize / 2, Math.min(newHeartY, boxHeight - heartSize / 2));
+
+            heartX = newHeartX;
+            heartY = newHeartY;
+
+            playerHeart.style.left = `${heartX}px`;
+            playerHeart.style.top = `${heartY}px`;
+        }
+
+        // --- FASE DE PREGUNTA (ATAQUE DEL JUGADOR) ---
+        function startQuestionPhase() {
+            gamePhase = 'question';
+            const currentQuestion = quizData[currentQuestionIndex];
+            if (!currentQuestion) {
+                gameOver(true); 
+                return;
+            }
+
+            showMessage(`${currentQuestion.question} (Q${currentQuestionIndex + 1}/${quizData.length})`, '#00FFFF');
+            optionsContainer.innerHTML = ''; 
+            optionsContainer.style.display = 'grid'; 
+            actionButton.style.display = 'none'; 
+            enemyDialogue.textContent = '¡Demuéstrame tu sabiduría!';
+            
+            questionAnsweredCorrectly = false; 
+
+            const shuffledAnswers = [...currentQuestion.answers].sort(() => Math.random() - 0.5);
+
+            shuffledAnswers.forEach(answer => {
+                const button = document.createElement('button');
+                button.textContent = answer.toUpperCase();
+                button.className = 'option-button';
+                button.onclick = () => checkAnswer(button, answer, currentQuestion.correctAnswer);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function checkAnswer(selectedButton, selectedAnswer, correctAnswer) {
+            if (gamePhase !== 'question') return;
+
+            const allButtons = optionsContainer.querySelectorAll('.option-button');
+            allButtons.forEach(btn => btn.classList.add('disabled'));
+            
+            if (selectedAnswer === correctAnswer) {
+                selectedButton.classList.add('correct');
+                showMessage('¡CORRECTO! Has golpeado al Anciando.', 'lime');
+                questionAnsweredCorrectly = true;
+                enemyHP--; 
+                // Animación de daño al enemigo
+                enemySprite.style.transform = 'scale(0.9)';
+                setTimeout(() => { enemySprite.style.transform = 'scale(1)'; }, 100);
+            } else {
+                selectedButton.classList.add('incorrect');
+                showMessage('¡INCORRECTO! El Anciado se ríe. ¡Cuidado con el próximo ataque!', 'red');
+                questionAnsweredCorrectly = false;
+                // Resaltar la respuesta correcta
+                allButtons.forEach(btn => {
+                    if (btn.textContent === correctAnswer.toUpperCase()) {
+                        btn.classList.add('correct');
+                    }
+                });
+            }
+            updateHUD();
+
+            // Preparar para la siguiente ronda o fin de juego
+            currentQuestionIndex++;
+            actionButton.textContent = 'CONTINUAR BATALLA';
+            actionButton.onclick = startBattleRound; 
+            actionButton.style.display = 'block';
+
+            if (enemyHP <= 0) {
+                gameOver(true); 
+            } else if (currentQuestionIndex >= quizData.length) {
+                gameOver(false); 
+            }
+        }
+
+        // --- MANEJO DEL BOTÓN DE ACCIÓN CENTRAL ---
+        function handleActionButton() {
+            if (gamePhase === 'idle' || gamePhase === 'question') {
+                startBattleRound(); 
+            }
+        }
+
+        function startBattleRound() {
+            if (playerHP <= 0) {
+                gameOver(false); 
+                return;
+            }
+            if (enemyHP <= 0 || currentQuestionIndex >= quizData.length) {
+                gameOver(true); 
+                return;
+            }
+            startAttackPhase();
+        }
+
+
+        // --- FIN DEL JUEGO ---
+        function gameOver(playerWon) {
+            gamePhase = 'gameOver';
+            hideAllGameElements(); 
+            enableHeartMovement(false);
+            playerHeart.style.display = 'none'; 
+            enemySprite.style.display = 'none';
+            backgroundMusic.pause(); 
+
+            resultsArea.style.display = 'flex'; 
+
+            if (playerWon) {
+                finalScore.innerHTML = `¡FELICITACIONES! Has derrotado al Anciando del Saber.<br>Has demostrado un gran conocimiento de arquitecturas.<br><br>HP restante: <span style="color:red;">${playerHP}</span>`;
+            } else {
+                finalScore.innerHTML = `¡OH NO! Tu HP llegó a 0.<br>El Anciado del Saber te superó.<br>Puntuación de preguntas: <span style="color:red;">${currentQuestionIndex - enemyHP}</span> / ${quizData.length} (respuestas correctas para daño)`;
+            }
+        }
+
+        // --- INICIO AL CARGAR LA PÁGINA ---
+        window.onload = resetGame;
+    </script>
+</body>
+</html>
